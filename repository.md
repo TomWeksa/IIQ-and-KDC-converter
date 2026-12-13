@@ -6,11 +6,13 @@
 >
 > If you see code, open the [file page](./IIQ-and-KDC-converter.html) and click **Download raw file**, or [download the ZIP](./IIQ-and-KDC-converter.zip?raw=true) and extract it.
 
-<img align="right" width="155" alt="" src="./source/app/card.svg">
+<img align="right" width="155" alt="" src="./card.svg">
 
 Convert Phase One **IIQ** and Kodak DC120 **KDC** photos on your computer. Your photos stay local. No installation, account, browser extensions or server required.
 
-**Desktop v1.2** &nbsp; · &nbsp; [User guide](./source/README.md) &nbsp; · &nbsp; [Build from source](./source/BUILD.md)
+**Desktop v1.3** &nbsp; · &nbsp; [User guide](./README%20%282%29.md) &nbsp; · &nbsp; [Build from source](./BUILD.md)
+
+**New in 1.3** · Kodak DC120 DNGs now include a **1280 × 960 JPEG preview** in place of the 80 × 60 thumbnail. Both KDC variants keep every decoded RAW sample. Phase One conversion is unchanged.
 
 ## Convert your first photos
 
@@ -44,6 +46,6 @@ Keep your originals and try one photo in your editor first. Both uncompressed an
 
 ## Project files
 
-The [source](./source) includes the interface, native converter, codec sources, build scripts and [tests](./source/tests). The same source is accessible offline under **About & licences → Download source ZIP**. [SHA-256 checksums](./SHA256SUMS.txt) are provided for the HTML and ZIP downloads.
+For a buildable copy, open the converter and select **About & licences → Download source ZIP**. The archive includes the interface, native converter, codec sources, build scripts and tests in their original folders. [SHA-256 checksums](./SHA256SUMS.txt) are provided for the HTML and ZIP downloads.
 
-Independent project with no affiliation to Phase One, Kodak or Adobe. This software is based in part on the work of the Independent JPEG Group. See the [notices and licences](./source/licences/NOTICES.txt).
+Independent project with no affiliation to Phase One, Kodak or Adobe. This software is based in part on the work of the Independent JPEG Group. See the [notices and licences](./NOTICES.txt).

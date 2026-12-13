@@ -1,10 +1,15 @@
 """Smoke-test a local release. Pass one KDC, a second KDC and an IIQ as arguments."""
 import argparse
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import shutil
 
+import numpy as np
+import rawpy
+from PIL import Image
+from PIL.JpegImagePlugin import get_sampling
 from playwright.sync_api import sync_playwright
 
 NAME = 'IIQ-and-KDC-converter'
@@ -27,6 +32,30 @@ def batch(page, expected):
         assert archive.testzip() is None
         assert sorted(archive.namelist()) == sorted(expected), archive.namelist()
         return [archive.read(n) for n in expected]
+
+
+def check_dc120(source, dng):
+    # A general TIFF reader should find a useful image in the first directory.
+    # The raw editor must still find the original CFA data in the subdirectory.
+    assert dng.startswith(b'II*\x00') and b'IIQ and KDC converter 1.3' in dng
+    with Image.open(BytesIO(dng)) as preview:
+        assert preview.size == (1280, 960)
+        assert preview.tag_v2[254] == 1 and preview.tag_v2[259] == 7
+        assert preview.tag_v2[262] == 6 and 330 in preview.tag_v2
+        start, = preview.tag_v2[273]
+        size, = preview.tag_v2[279]
+        embedded = dng[start:start+size]
+        assert embedded[:2] == b'\xff\xd8' and embedded[-2:] == b'\xff\xd9'
+        preview.load()
+    with Image.open(BytesIO(embedded)) as jpeg:
+        assert jpeg.format == 'JPEG' and jpeg.size == (1280, 960)
+        assert get_sampling(jpeg) == 0 and not jpeg.info.get('progressive')
+        jpeg.load()
+    with rawpy.imread(str(source)) as camera, rawpy.imread(BytesIO(dng)) as output:
+        assert output.extract_thumb().format == rawpy.ThumbFormat.JPEG
+        assert output.raw_image.shape == (976, 848)
+        assert np.array_equal(output.raw_image, camera.raw_image)
+        assert output.white_level == camera.white_level
 
 
 def test_offline(page, app, samples):
@@ -62,11 +91,16 @@ def test_offline(page, app, samples):
         assert all(b'IIQ and KDC converter 1.2' in b for b in outputs)
         assert outputs[0] != outputs[1]
         assert batch(page, ['Frame.jpg', 'Frame (1).jpg', 'Back.jpg']) == outputs
+        page.check('input[value="0"]')
+        first, second, back = batch(page, ['Frame.dng', 'Frame (1).dng', 'Back.dng'])
+        check_dc120(samples[0], first)
+        check_dc120(samples[1], second)
+        assert b'IIQ and KDC converter 1.2' in back  # Unchanged IIQ writer.
         page.click('#clear')
         page.set_input_files('#pick', str(folder / 'A/Frame.KDC'))
         page.check('input[value="0"]')
         dng, = batch(page, ['Frame.dng'])
-        assert dng.startswith(b'II*\x00') and b'IIQ and KDC converter 1.2' in dng
+        assert dng == first
         page.check('input[value="2"]')
         tiff, = batch(page, ['Frame.tif'])
         assert tiff[:4] in (b'II*\x00', b'MM\x00*')

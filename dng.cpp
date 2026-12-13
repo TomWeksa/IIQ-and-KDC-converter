@@ -19,6 +19,12 @@
 namespace {
 using Bytes = std::vector<uint8_t>;
 constexpr unsigned tileSize = 256;
+// The DC120's active mosaic is wider after correcting for rectangular pixels.
+// Use one geometry for the DNG tags and the rendered preview.
+constexpr unsigned dcBorder = 8, dcCropWidth = 832, dcCropHeight = 960;
+constexpr unsigned dcScaleN = 80, dcScaleD = 52;
+constexpr unsigned dcPreviewWidth = dcCropWidth * dcScaleN / dcScaleD;
+static_assert(dcPreviewWidth == 1280 && dcCropWidth * dcScaleN % dcScaleD == 0);
 
 template<size_t N>
 std::string cameraText(const char (&field)[N]) {
@@ -195,14 +201,14 @@ void rawMetadata(LibRaw &raw, Directory &mosaic, bool dc120) {
     Bytes scale;
     // DC120 uses rectangular photosites. Preserve every sample and declare its
     // original 1280 x 960 framing via the 832 x 960 crop and horizontal scale.
-    put32(scale, dc120 ? 80 : 1);
-    put32(scale, dc120 ? 52 : 1);
+    put32(scale, dc120 ? dcScaleN : 1);
+    put32(scale, dc120 ? dcScaleD : 1);
     put32(scale, 1);
     put32(scale, 1);
     mosaic.fields.push_back({50718, 5, 2, scale});
     if (dc120) {
-        mosaic.shorts(50719, {8, 8});
-        mosaic.shorts(50720, {832, 960});
+        mosaic.shorts(50719, {dcBorder, dcBorder});
+        mosaic.shorts(50720, {dcCropWidth, dcCropHeight});
         mosaic.shorts(50829, {0, 0, 976, 848});
     } else {
         unsigned top = s.top_margin, left = s.left_margin;
@@ -242,7 +248,7 @@ void colorMetadata(const libraw_data_t &data, Directory &root, bool dc120) {
     root.shorts(50778, {21});  // D65
 }
 
-void cameraMetadata(FILE *file, const libraw_data_t &data, Directory &root) {
+void cameraMetadata(FILE *file, const libraw_data_t &data, Directory &root, bool dc120) {
     static const unsigned orientations[] = {1, 2, 4, 3, 5, 8, 6, 7};
     const auto &meta = data.other;
     Directory exif;
@@ -251,7 +257,8 @@ void cameraMetadata(FILE *file, const libraw_data_t &data, Directory &root) {
     root.text(271, make);
     root.text(272, model);
     root.shorts(274, {orientations[data.sizes.flip & 7]});
-    root.text(305, "IIQ and KDC converter 1.2");
+    // Only the DC120 writer changed. Preserve the existing Phase One output.
+    root.text(305, dc120 ? "IIQ and KDC converter 1.3" : "IIQ and KDC converter 1.2");
     root.text(315, cameraText(meta.artist));
     root.bytes(50706, {1, 4, 0, 0});
     root.bytes(50707, {1, 4, 0, 0});
@@ -304,18 +311,101 @@ bool writeThumbnail(LibRaw &raw, FILE *file, Directory &root) {
     return true;
 }
 
+// DNG 1.7.1, pp. 13 and 21–22. Use one self-contained baseline JPEG strip in
+// IFD0. The CFA tiles in the raw SubIFD are encoded separately and losslessly.
+void writeDcPreview(LibRaw &raw, FILE *file, Directory &root) {
+    // Called only after committing the unprocessed mosaic and its metadata.
+    // Leave the pixels in sensor orientation since IFD0 carries Orientation.
+    auto &params = raw.imgdata.params;
+    params.output_color = 1;
+    params.output_bps = 8;
+    params.gamm[0] = 1.0 / 2.4;
+    params.gamm[1] = 12.92;
+    params.user_qual = 3;
+    params.use_auto_wb = 1;
+    params.use_camera_wb = 0;
+    params.use_fuji_rotate = 0;  // Disable LibRaw's full-frame aspect stretch.
+    params.user_flip = 0;
+    raw.imgdata.sizes.flip = 0;
+    if (raw.dcraw_process() != LIBRAW_SUCCESS || raw.error_count()) throw LIBRAW_DATA_ERROR;
+    int w, h, channels, bits;
+    raw.get_mem_image_format(&w, &h, &channels, &bits);
+    if (w != int(dcCropWidth + 2 * dcBorder) || h != int(dcCropHeight + 2 * dcBorder) ||
+        channels != 3 || bits != 8) throw LIBRAW_DATA_ERROR;
+    Bytes rgb(size_t(w) * h * 3);
+    if (raw.copy_mem_image(rgb.data(), w * 3, 0) != LIBRAW_SUCCESS) throw LIBRAW_DATA_ERROR;
+
+    alignWord(file);
+    const uint32_t start = position(file);
+    jpeg_compress_struct enc{};
+    jpeg_error_mgr error{};
+    enc.err = jpeg_std_error(&error);
+    error.error_exit = [](j_common_ptr) { throw LIBRAW_IO_ERROR; };
+    struct Cleanup {
+        jpeg_compress_struct &state;
+        ~Cleanup() { if (state.mem) jpeg_destroy_compress(&state); }
+    } cleanup{enc};
+    jpeg_create_compress(&enc);
+    jpeg_stdio_dest(&enc, file);
+    enc.image_width = dcPreviewWidth;
+    enc.image_height = dcCropHeight;
+    enc.input_components = 3;
+    enc.in_color_space = JCS_RGB;
+    jpeg_set_defaults(&enc);
+    jpeg_set_quality(&enc, 95, TRUE);
+    for (int c = 0; c < 3; ++c) {
+        enc.comp_info[c].h_samp_factor = 1;
+        enc.comp_info[c].v_samp_factor = 1;
+    }
+    jpeg_start_compress(&enc, TRUE);
+    Bytes row(dcPreviewWidth * 3);
+    // Map pixel centres from the default crop into square display pixels.
+    // Interpolate horizontally only. The 960 rows map one-to-one.
+    for (unsigned y = 0; y < dcCropHeight; ++y) {
+        const auto *src = rgb.data() + 3 * ((y + dcBorder) * w + dcBorder);
+        for (unsigned x = 0; x < dcPreviewWidth; ++x) {
+            constexpr unsigned unit = 2 * dcPreviewWidth;
+            const int centre = int((2*x + 1) * dcCropWidth) - int(dcPreviewWidth);
+            const unsigned pos = std::clamp(centre, 0, int((dcCropWidth - 1) * unit));
+            const unsigned a = pos / unit, b = std::min(a + 1, dcCropWidth - 1);
+            const unsigned mix = pos % unit;
+            for (unsigned c = 0; c < 3; ++c) {
+                const unsigned v = src[3*a+c] * (unit - mix) + src[3*b+c] * mix;
+                row[3*x+c] = uint8_t((v + unit / 2) / unit);
+            }
+        }
+        JSAMPROW line = row.data();
+        if (jpeg_write_scanlines(&enc, &line, 1) != 1) throw LIBRAW_IO_ERROR;
+    }
+    jpeg_finish_compress(&enc);
+    root.longs(254, {1});                  // Reduced-quality primary preview
+    root.longs(256, {dcPreviewWidth});
+    root.longs(257, {dcCropHeight});
+    root.shorts(258, {8, 8, 8});
+    root.shorts(259, {7});                 // Baseline JPEG
+    root.shorts(262, {6});                 // YCbCr
+    root.longs(273, {start});
+    root.shorts(277, {3});
+    root.longs(278, {dcCropHeight});
+    root.longs(279, {position(file) - start});
+    root.shorts(284, {1});
+    root.shorts(530, {1, 1});              // 4:4:4
+    root.longs(50970, {2});                // PreviewColorSpace = sRGB
+}
+
 void save(FILE *file, LibRaw &raw, bool dc120) {
     const uint8_t header[8] = {'I','I',42,0,0,0,0,0};
     writeBytes(file, header, sizeof(header));
     Directory root, image;
-    bool haveThumbnail = writeThumbnail(raw, file, root);
+    const bool haveThumbnail = dc120 || writeThumbnail(raw, file, root);
     Directory &mosaic = haveThumbnail ? image : root;
     rawMetadata(raw, mosaic, dc120);
     colorMetadata(raw.imgdata, root, dc120);
-    cameraMetadata(file, raw.imgdata, root);
+    cameraMetadata(file, raw.imgdata, root, dc120);
     LosslessEncoder encoder;
     encoder.write(file, raw.imgdata, mosaic);
     if (haveThumbnail) root.longs(330, {image.write(file)});
+    if (dc120) writeDcPreview(raw, file, root);
     Bytes firstDirectory;
     put32(firstDirectory, root.write(file));
     if (std::fseek(file, 4, SEEK_SET)) throw LIBRAW_IO_ERROR;
