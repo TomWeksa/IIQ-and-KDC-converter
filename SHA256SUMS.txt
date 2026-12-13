@@ -1,0 +1,2 @@
+839fc119148e60d2fb6fa0293aa8dadb4897bc346e652ab8f82523ca5e3f5aef  IIQ-and-KDC-converter.html
+4b7cafd7d9d9a93d1dfdd073c9c51dab8a3d18734818f2766232261469505c17  IIQ-and-KDC-converter.zip

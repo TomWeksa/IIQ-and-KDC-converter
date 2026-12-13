@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; child-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">
+<title>IIQ and KDC converter</title>
+<style>
+@font-face{font-family:DM;src:url(data:font/ttf;base64,@@fontregular@@) format('truetype');font-weight:400}
+@font-face{font-family:DM;src:url(data:font/ttf;base64,@@fontbold@@) format('truetype');font-weight:700}
+@@style@@
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h10l5 5v13H5zM14 3v6h6M9 15h7m-3.5-3.5v7"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2.5 6a2 2 0 0 1 2-2h5l2.5 3h7.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18"/></symbol>
+ <symbol id="i-zip" viewBox="0 0 24 24"><path d="M4.5 3H15l4.5 4.5V21h-15zM14.5 3v5h5M9 4h1.5v2H12M9 8h1.5v2H12M9 12h1.5v2M9 14h3v3H9z"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9a2.85 2.85 0 1 1 4.7 2.15c-1.47 1.24-1.95 1.2-1.95 2.85M12 17h.01"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+ <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+ <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="4"/></symbol>
+ <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 18 5-4 3 2 4-5 5 6"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5v-.3c0-1-.6-1.7-1.7-1.7h-8c-1 0-1.8.6-1.8 1.7V14c0 1 .5 1.8 1.7 1.8"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 5v5m4-5v5"/></symbol>
+</svg>
+<header><div class="top wrap">
+ <div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#145a48"/><g fill="none" stroke="#fff" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="12.3"/></g><g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path id="blade" d="M8.8 15.4h13.85"/><use href="#blade" transform="rotate(60 20 20)"/><use href="#blade" transform="rotate(120 20 20)"/><use href="#blade" transform="rotate(180 20 20)"/><use href="#blade" transform="rotate(240 20 20)"/><use href="#blade" transform="rotate(300 20 20)"/></g></svg><h1>IIQ and KDC converter</h1></div>
+ <div class="tools"><span class="offline"><i></i> Offline</span><span class="divider"></span><button id="help" class="plain"><svg><use href="#i-help"/></svg>How to use</button></div>
+</div></header>
+<main class="wrap">
+ <div class="workspace">
+  <section id="left" class="panel">
+   <div class="heading"><h2>Source files</h2><span id="count">0</span><div class="spacer"></div>
+    <div id="addMore" hidden><button id="moreFiles" class="plain"><svg><use href="#i-file"/></svg>Files</button><button id="moreFolder" class="plain"><svg><use href="#i-folder"/></svg>Folder</button><button id="clear" title="Clear list" aria-label="Clear file list" class="plain"><svg><use href="#i-trash"/></svg></button></div>
+   </div>
+   <div id="drop">
+    <div id="empty">
+     <div class="art" aria-hidden="true">@@card@@</div>
+     <h3>Drop a folder or RAW files here</h3>
+     <p>Phase One IIQ and Kodak DC120 KDC</p>
+     <div class="choose"><button id="addFiles" class="primary"><svg><use href="#i-file"/></svg>Choose files</button><button id="addFolder"><svg><use href="#i-folder"/></svg>Add folder</button></div>
+    </div>
+    <div id="list" aria-label="Photos to import" hidden></div>
+    <div id="scanPanel" hidden>
+     <svg aria-hidden="true"><use href="#i-folder"/></svg>
+     <h3>Scanning folders</h3>
+     <p id="scanText" role="status">Looking for IIQ and KDC files…</p>
+     <button id="cancelScan">Cancel scan</button>
+    </div>
+    <div id="dragging" hidden>Drop files or folders to add them</div>
+   </div>
+   <div class="below">
+    <span id="footText"><svg><use href="#i-layers"/></svg>Folders include all subfolders</span>
+    <div id="pages" role="group" aria-label="File list pages" hidden>
+     <button class="plain" id="previous" aria-label="Previous page"><svg><use href="#i-arrow"/></svg></button>
+     <span id="pageInfo"></span>
+     <button class="plain" id="next" aria-label="Next page"><svg><use href="#i-arrow"/></svg></button>
+    </div>
+    <span id="size">0 MB</span>
+   </div>
+  </section>
+  <section id="right" class="panel">
+   <div class="heading"><h2>Export settings</h2></div>
+   <fieldset id="settings">
+    <legend>File format</legend>
+    <div id="formats">
+     <label><input type="radio" name="format" value="0" checked><svg><use href="#i-focus"/></svg><span><b>Raw DNG</b><small>Lossless · Best for editing</small></span><i></i></label>
+     <label><input type="radio" name="format" value="1"><svg><use href="#i-photo"/></svg><span><b>JPEG</b><small>Quality 100 · 4:4:4 colour</small></span><i></i></label>
+     <label><input type="radio" name="format" value="2"><svg><use href="#i-layers"/></svg><span><b>16-bit TIFF</b><small>Uncompressed · Large files</small></span><i></i></label>
+     <label><input type="radio" name="format" value="3"><svg><use href="#i-copy"/></svg><span><b>Original</b><small>Copy the IIQ or KDC unchanged</small></span><i></i></label>
+    </div>
+    <div class="caption" id="saveLabel">Save to</div>
+    <div class="dest" role="group" aria-labelledby="saveLabel" aria-describedby="destHint">
+     <button id="zipBtn" aria-pressed="true"><svg aria-hidden="true"><use href="#i-zip"/></svg>ZIP archive</button>
+     <button id="destBtn" aria-pressed="false"><svg aria-hidden="true"><use href="#i-folder"/></svg><span id="destAction">Choose folder</span></button>
+    </div>
+    <div id="destHint" aria-live="polite"><b id="destName" dir="auto" hidden></b><span id="destDetail"></span></div>
+   </fieldset>
+   <div id="controls"><div id="work" hidden><div id="workText"></div><progress id="progress" max="1" value="0"></progress></div>
+    <button class="primary" id="run" disabled>Convert files <svg><use href="#i-arrow"/></svg></button>
+   </div>
+  </section>
+ </div>
+ <div id="notice" role="status" aria-live="polite" hidden></div>
+ <footer><span><svg><use href="#i-lock"/></svg>All processing stays on this computer</span><button class="plain" id="about">About &amp; licences</button></footer>
+</main>
+<input type="file" id="pick" accept=".iiq,.IIQ,.kdc,.KDC" multiple hidden>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button aria-label="Close" id="close" class="plain"><svg><use href="#i-x"/></svg></button></div><div id="dialogBody"></div></dialog>
+<template id="sourceOptions">
+ <div id="folderDrop">
+  <svg aria-hidden="true"><use href="#i-folder"/></svg>
+  <h3>Drop a folder here</h3>
+  <p>Press <kbd>Win</kbd> + <kbd>E</kbd> to open File Explorer, then drag your photo folder into this box.</p>
+ </div>
+ <p class="sourceTip">If the system folder window causes Chrome to close, use drag and drop to skip that window.</p>
+ <button id="browseSource"><svg aria-hidden="true"><use href="#i-folder"/></svg>Browse folders…</button>
+</template>
+<template id="helpInfo">
+ <ol>
+ <li><b>Drop a folder or select files.</b> Drag your card’s DCIM folder from File Explorer or Finder onto this page. You can also use <b>Add folder</b> or <b>Choose files</b>. The source picker requests read access only. If your browser blocks a whole drive, select its photo folder.</li>
+ <li><b>Pick an output.</b> DNG keeps the decoded sensor data for editing. JPEG and TIFF develop the full photo in sRGB. Quality 100 JPEG still uses lossy compression. Original copies the camera file.</li>
+ <li><b>Choose where to save.</b> Select <b>ZIP archive</b> to download the results together, even for a single photo. Or click <b>Choose folder</b>, pick a destination in the system file browser and allow writing. Chrome and Edge support folder saving on most desktops. Choose a folder separate from your originals.</li>
+ <li><b>Convert files.</b> Folder mode saves each photo as soon as it is ready. ZIP mode starts a single download at the end. If the browser blocks it, click <b>Download ZIP</b>. The arrows next to ready photos let you download individual files.</li>
+ </ol>
+ <p>Files from all subfolders go into one place. Matching names get a number, such as <b>Frame (1).dng</b>. Check your downloads before you clear the list, change format or close this page.</p>
+ <p>Leave the card connected until you finish. Thumbnails come from the camera and may look different from the developed photo. Try one picture before a big batch. Keep a separate backup of your originals.</p>
+ <p>Large RAW files and TIFFs can use considerable memory. Use a 64-bit desktop browser, close other tabs or save directly to a folder. The app processes one photo at a time.</p>
+</template>
+<template id="aboutInfo">
+ <p><b>IIQ and KDC converter · Desktop 1.2</b></p>
+ <p>An independent offline converter for Phase One IIQ and Kodak DC120 KDC files. No server, account or connection is needed. The page sends no photos or usage data. Your own folder sync and browser settings still apply.</p>
+ <p>Developed images use LibRaw with camera white balance where available and automatic white balance for DC120. RAW rendering varies between editors. The DNG stores the decoded and calibrated sensor mosaic. Keep the original camera files for archiving.</p>
+ <p>This software is based in part on the work of the Independent JPEG Group.</p>
+ <button id="sourceDownload">Download source ZIP</button>
+ <details><summary>Third-party notices and licences</summary><pre>@@licenses@@</pre></details>
+</template>
+<script type="application/octet-stream" id="sources">@@source@@</script>
+<script type="application/octet-stream" id="codec">@@wasm@@</script>
+<script type="text/plain" id="worker">@@worker@@</script>
+<script>@@js@@</script>
+</body></html>

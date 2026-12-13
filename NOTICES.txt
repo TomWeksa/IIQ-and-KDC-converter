@@ -1,0 +1,15 @@
+IIQ and KDC converter 1.2
+
+The native converter code in native/browser.cpp and native/dng.cpp is supplied under
+LGPL 2.1. See LibRaw-LGPL-2.1.txt. It uses LibRaw 0.22.3 with the LGPL 2.1 option
+and a static build of libjpeg-turbo 3.2.1. The source archives, build files and
+relink instructions are available inside this very page under About & licences.
+See BUILD.md in the source download.
+
+This software is based in part on the work of the Independent JPEG Group.
+See README.ijg and libjpeg-turbo-LICENSE.md.
+
+Emscripten, its runtime and standard libraries are covered by the included notices.
+The embedded DM Sans fonts are supplied under the SIL Open Font License 1.1.
+
+Independent community software. No affiliation with Phase One, Kodak or Adobe.
